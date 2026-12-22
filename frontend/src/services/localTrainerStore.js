@@ -111,6 +111,12 @@ export const localTrainerStore = {
     const avgRt = rows.length
       ? Math.round((rows.reduce((a, r) => a + r.reaction_time_ms, 0) / rows.length) * 10) / 10
       : 0;
+    const ranRows = rows.filter((r) => r.module_id === 3);
+    const speedSrc = ranRows.length > 0 ? ranRows : rows;
+    const totalCorrect = speedSrc.filter((r) => r.is_correct).length;
+    const totalMin = speedSrc.reduce((a, r) => a + Math.max(200, r.reaction_time_ms), 0) / 60000;
+    const mclm = totalMin > 0 ? Math.round((totalCorrect / totalMin) * 10) / 10 : 0;
+    const bd_mirror_errors = rows.filter((r) => r.error_type === 'mirror').length;
 
     return {
       learner_uuid: learnerUuid,
@@ -121,6 +127,8 @@ export const localTrainerStore = {
       visuospatial_score: scoreOf([7]),
       avg_reaction_time_ms: avgRt,
       total_trials: rows.length,
+      mclm,
+      bd_mirror_errors,
     };
   },
 

@@ -47,6 +47,12 @@ def compute_radar_profile(db: Session, learner_uuid: str) -> RadarProfileOut:
             by_domain["visuospatial"].append(row)
 
     avg_rt = round(sum(r.reaction_time_ms for r in rows) / len(rows), 1) if rows else 0.0
+    ran_rows = [r for r in rows if r.module_id == 3]
+    speed_source = ran_rows if ran_rows else rows
+    total_correct = sum(1 for r in speed_source if r.is_correct)
+    total_time_min = sum(max(200.0, r.reaction_time_ms) for r in speed_source) / 60000.0
+    mclm = round(total_correct / total_time_min, 1) if total_time_min > 0 else 0.0
+    bd_mirror_errors = sum(1 for r in rows if r.error_type == "mirror")
 
     return RadarProfileOut(
         learner_uuid=learner_uuid,
@@ -57,6 +63,8 @@ def compute_radar_profile(db: Session, learner_uuid: str) -> RadarProfileOut:
         visuospatial_score=_score_from_metrics(by_domain["visuospatial"]),
         avg_reaction_time_ms=avg_rt,
         total_trials=len(rows),
+        mclm=mclm,
+        bd_mirror_errors=bd_mirror_errors,
     )
 
 

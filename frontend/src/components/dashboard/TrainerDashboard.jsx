@@ -15,6 +15,9 @@ import {
 } from 'lucide-react';
 import CognitiveRadarChart from './CognitiveRadarChart';
 import LongitudinalChart from './LongitudinalChart';
+import PreProfilingGrid from './PreProfilingGrid';
+import FieldToolsPanel from './FieldToolsPanel';
+import UsabilityTestPanel from './UsabilityTestPanel';
 import { localTrainerStore } from '../../services/localTrainerStore';
 
 async function fetchJsonSafe(url, options) {
@@ -336,10 +339,10 @@ export default function TrainerDashboard({ activeLearnerUuid, onSelectLearner })
         <div style={styles.kpiCard}>
           <span style={styles.kpiLabel}>
             <Activity size={14} style={{ verticalAlign: 'middle', marginRight: 4 }} />
-            Essais capturés
+            MCLM / Confusions b-d
           </span>
           <strong style={styles.kpiValue}>
-            {radar ? radar.total_trials : 0}
+            {radar ? `${radar.mclm ?? 0} / ${radar.bd_mirror_errors ?? 0}` : '0 / 0'}
           </strong>
         </div>
       </div>
@@ -351,11 +354,29 @@ export default function TrainerDashboard({ activeLearnerUuid, onSelectLearner })
         </div>
       )}
 
+      {/* Grille automatisée de pré-profilage multi-apprenants */}
+      <PreProfilingGrid
+        learners={learners}
+        activeLearnerUuid={activeLearnerUuid}
+        onSelectLearner={onSelectLearner}
+      />
+
+      {/* Outils Terrain : KoboCollect, Planches RAN, Fiches Neuro-Adaptées, Capsule, WhatsApp */}
+      <FieldToolsPanel
+        activeLearner={activeLearner}
+        radar={radar}
+        plan={plan}
+        onImported={fetchLearners}
+      />
+
       {/* Graphiques Radar & Longitudinal */}
       <div style={styles.grid2}>
         <CognitiveRadarChart profile={radar} />
         <LongitudinalChart points={longitudinal} />
       </div>
+
+      {/* Pré-test d'utilisabilité terrain */}
+      <UsabilityTestPanel />
 
       {/* Alertes & Plan de remédiation IA */}
       {(alert || plan) && (

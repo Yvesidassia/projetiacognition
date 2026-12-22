@@ -4,9 +4,23 @@ import { haptics } from '../../services/haptics';
 import { playGentleErrorTone, playSuccessChime, speak } from '../../services/speechEngine';
 import { submitOrQueueSession } from '../../services/offlineStore';
 
+const ShapeB = ({ size, color }) => (
+  <svg width={size} height={size} viewBox="0 0 64 64" fill="none">
+    <path d="M18 10V54M18 32C18 24 25 20 34 20C43 20 48 26 48 37C48 48 43 54 34 54C25 54 18 48 18 37Z" stroke={color} strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+);
+
+const ShapeP = ({ size, color }) => (
+  <svg width={size} height={size} viewBox="0 0 64 64" fill="none">
+    <path d="M18 54V12M18 24C18 14 25 10 34 10C43 10 48 16 48 25C48 34 43 40 34 40C25 40 18 35 18 25Z" stroke={color} strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+);
+
 const SPATIAL_TRIALS = [
   { code: 'key_90', Icon: KeyRound, angle: 90, correctSide: 'left' },
   { code: 'wrench_180', Icon: Wrench, angle: 180, correctSide: 'right' },
+  { code: 'mirror_bd', Icon: ShapeB, angle: 0, correctSide: 'left' },
+  { code: 'mirror_pq', Icon: ShapeP, angle: 0, correctSide: 'right' },
   { code: 'key_270', Icon: KeyRound, angle: 270, correctSide: 'right' },
   { code: 'wrench_90', Icon: Wrench, angle: 90, correctSide: 'left' },
 ];

@@ -58,6 +58,8 @@ class RadarProfileOut(BaseModel):
     visuospatial_score: float
     avg_reaction_time_ms: float
     total_trials: int
+    mclm: float = 0.0
+    bd_mirror_errors: int = 0
 
 
 class CognitiveAlertOut(BaseModel):
