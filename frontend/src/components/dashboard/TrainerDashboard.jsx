@@ -66,11 +66,18 @@ export default function TrainerDashboard({ activeLearnerUuid, onSelectLearner })
   const fetchLearners = async () => {
     try {
       const list = await fetchJsonSafe('/api/learners/');
-      setLearners(list);
+      const localList = localTrainerStore.listLearners();
+      const merged = [...list];
+      localList.forEach((loc) => {
+        if (!merged.some((m) => m.learner_uuid === loc.learner_uuid)) {
+          merged.push(loc);
+        }
+      });
+      setLearners(merged);
       setLocalMode(false);
       setApiError('');
-      if (list.length > 0 && !list.some((l) => l.learner_uuid === activeLearnerUuid)) {
-        onSelectLearner(list[0].learner_uuid);
+      if (merged.length > 0 && !merged.some((l) => l.learner_uuid === activeLearnerUuid)) {
+        onSelectLearner(merged[0].learner_uuid);
       }
     } catch {
       const localList = localTrainerStore.listLearners();
@@ -85,16 +92,23 @@ export default function TrainerDashboard({ activeLearnerUuid, onSelectLearner })
 
   const fetchAnalytics = async (uuid) => {
     if (!uuid) return;
+    const localRadar = localTrainerStore.computeRadar(uuid);
+    const localLong = localTrainerStore.computeLongitudinal(uuid);
     try {
       const [rData, lData] = await Promise.all([
         fetchJsonSafe(`/api/analytics/${uuid}/radar`),
         fetchJsonSafe(`/api/analytics/${uuid}/longitudinal`),
       ]);
-      setRadar(rData);
-      setLongitudinal(lData.points || []);
+      if (rData.total_trials === 0 && localRadar.total_trials > 0) {
+        setRadar(localRadar);
+        setLongitudinal(localLong);
+      } else {
+        setRadar(rData);
+        setLongitudinal(lData.points || []);
+      }
     } catch {
-      setRadar(localTrainerStore.computeRadar(uuid));
-      setLongitudinal(localTrainerStore.computeLongitudinal(uuid));
+      setRadar(localRadar);
+      setLongitudinal(localLong);
     }
   };
 

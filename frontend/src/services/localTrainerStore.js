@@ -4,6 +4,7 @@
  */
 const LEARNERS_KEY = 'cognialpha_local_learners';
 const METRICS_KEY = 'cognialpha_local_metrics';
+const DEFAULT_UUID = '00000000-0000-4000-8000-000000000001';
 
 function readJson(key, fallback) {
   try {
@@ -20,7 +21,23 @@ function writeJson(key, value) {
 
 export const localTrainerStore = {
   listLearners() {
-    return readJson(LEARNERS_KEY, []);
+    const list = readJson(LEARNERS_KEY, []);
+    const metrics = readJson(METRICS_KEY, {});
+    const hasDefaultInList = list.some((l) => l.learner_uuid === DEFAULT_UUID);
+    if (!hasDefaultInList && (list.length === 0 || (metrics[DEFAULT_UUID] && metrics[DEFAULT_UUID].length > 0))) {
+      const def = {
+        learner_uuid: DEFAULT_UUID,
+        full_name: 'Apprenant par défaut',
+        center_code: 'CENTRE-01',
+        preferred_language: 'fr',
+        age_band: null,
+        created_at: new Date().toISOString(),
+      };
+      const updated = [...list, def];
+      writeJson(LEARNERS_KEY, updated);
+      return updated;
+    }
+    return list;
   },
 
   createLearner({ full_name, center_code = 'CENTRE-01', preferred_language = 'fr' }) {
