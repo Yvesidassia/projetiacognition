@@ -55,7 +55,36 @@ export async function clearSyncedSessions(uuids) {
  * Enregistre la session localement puis tente une synchronisation immédiate
  * si le réseau est disponible. Sinon, elle reste en file d'attente.
  */
+function mirrorMetricsLocally(sessionPayload) {
+  try {
+    const key = 'cognialpha_local_metrics';
+    const raw = localStorage.getItem(key);
+    const all = raw ? JSON.parse(raw) : {};
+    const list = all[sessionPayload.learner_uuid] || [];
+    const nowIso = sessionPayload.ended_at || new Date().toISOString();
+    (sessionPayload.trials || []).forEach((t) => {
+      list.push({
+        learner_uuid: sessionPayload.learner_uuid,
+        session_uuid: sessionPayload.session_uuid,
+        module_id: sessionPayload.module_id,
+        trial_index: t.trial_index,
+        stimulus_code: t.stimulus_code,
+        condition_type: t.condition_type,
+        is_correct: t.is_correct,
+        error_type: t.error_type || 'none',
+        reaction_time_ms: t.reaction_time_ms,
+        recorded_at: t.recorded_at || nowIso,
+      });
+    });
+    all[sessionPayload.learner_uuid] = list;
+    localStorage.setItem(key, JSON.stringify(all));
+  } catch {
+    // Ignore quota errors
+  }
+}
+
 export async function submitOrQueueSession(sessionPayload) {
+  mirrorMetricsLocally(sessionPayload);
   await saveSessionOffline({ ...sessionPayload, offline_recorded: !navigator.onLine });
   return syncPendingSessions();
 }

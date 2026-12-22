@@ -15,6 +15,16 @@ import {
 } from 'lucide-react';
 import CognitiveRadarChart from './CognitiveRadarChart';
 import LongitudinalChart from './LongitudinalChart';
+import { localTrainerStore } from '../../services/localTrainerStore';
+
+async function fetchJsonSafe(url, options) {
+  const res = await fetch(url, options);
+  const ct = res.headers.get('content-type') || '';
+  if (!res.ok || !ct.includes('application/json')) {
+    throw new Error(`HTTP_${res.status}`);
+  }
+  return res.json();
+}
 
 const MODULE_LABELS = {
   8: 'Mod. 8 — Fusion syllabique',
@@ -51,36 +61,40 @@ export default function TrainerDashboard({ activeLearnerUuid, onSelectLearner })
   const [creating, setCreating] = useState(false);
   const [apiError, setApiError] = useState('');
   const [statusMsg, setStatusMsg] = useState('');
+  const [localMode, setLocalMode] = useState(false);
 
   const fetchLearners = async () => {
     try {
-      const res = await fetch('/api/learners/');
-      if (!res.ok) throw new Error(`Erreur serveur (${res.status})`);
-      const list = await res.json();
+      const list = await fetchJsonSafe('/api/learners/');
       setLearners(list);
+      setLocalMode(false);
       setApiError('');
       if (list.length > 0 && !list.some((l) => l.learner_uuid === activeLearnerUuid)) {
         onSelectLearner(list[0].learner_uuid);
       }
     } catch {
-      setApiError("Impossible de joindre l'API backend (port 8000). Vérifiez que le serveur FastAPI est démarré.");
+      const localList = localTrainerStore.listLearners();
+      setLearners(localList);
+      setLocalMode(true);
+      setApiError('');
+      if (localList.length > 0 && !localList.some((l) => l.learner_uuid === activeLearnerUuid)) {
+        onSelectLearner(localList[0].learner_uuid);
+      }
     }
   };
 
   const fetchAnalytics = async (uuid) => {
     if (!uuid) return;
     try {
-      const [rRes, lRes] = await Promise.all([
-        fetch(`/api/analytics/${uuid}/radar`),
-        fetch(`/api/analytics/${uuid}/longitudinal`),
+      const [rData, lData] = await Promise.all([
+        fetchJsonSafe(`/api/analytics/${uuid}/radar`),
+        fetchJsonSafe(`/api/analytics/${uuid}/longitudinal`),
       ]);
-      if (rRes.ok) setRadar(await rRes.json());
-      if (lRes.ok) {
-        const lData = await lRes.json();
-        setLongitudinal(lData.points || []);
-      }
+      setRadar(rData);
+      setLongitudinal(lData.points || []);
     } catch {
-      // Erreur gérée par fetchLearners
+      setRadar(localTrainerStore.computeRadar(uuid));
+      setLongitudinal(localTrainerStore.computeLongitudinal(uuid));
     }
   };
 
@@ -100,24 +114,28 @@ export default function TrainerDashboard({ activeLearnerUuid, onSelectLearner })
     setCreating(true);
     setApiError('');
     setStatusMsg('');
+    const payload = {
+      full_name: newName.trim(),
+      center_code: centerCode.trim() || 'CENTRE-01',
+      preferred_language: 'fr',
+    };
     try {
-      const res = await fetch('/api/learners/', {
+      const created = await fetchJsonSafe('/api/learners/', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          full_name: newName.trim(),
-          center_code: centerCode.trim() || 'CENTRE-01',
-          preferred_language: 'fr',
-        }),
+        body: JSON.stringify(payload),
       });
-      if (!res.ok) throw new Error(`Erreur création (${res.status})`);
-      const created = await res.json();
       setNewName('');
       setStatusMsg(`Apprenant « ${created.full_name} » ajouté avec UUID ${created.learner_uuid.slice(0, 8)}…`);
       await fetchLearners();
       onSelectLearner(created.learner_uuid);
-    } catch (err) {
-      setApiError(err.message || "Échec lors de l'ajout de l'apprenant.");
+    } catch {
+      const created = localTrainerStore.createLearner(payload);
+      setLocalMode(true);
+      setNewName('');
+      setStatusMsg(`Apprenant « ${created.full_name} » ajouté (stockage local navigateur) — UUID ${created.learner_uuid.slice(0, 8)}…`);
+      await fetchLearners();
+      onSelectLearner(created.learner_uuid);
     } finally {
       setCreating(false);
     }
@@ -128,14 +146,16 @@ export default function TrainerDashboard({ activeLearnerUuid, onSelectLearner })
     setApiError('');
     setStatusMsg('');
     try {
-      const res = await fetch('/api/learners/demo-seed', { method: 'POST' });
-      if (!res.ok) throw new Error(`Erreur démo (${res.status})`);
-      const created = await res.json();
+      const created = await fetchJsonSafe('/api/learners/demo-seed', { method: 'POST' });
       setStatusMsg(`Profil démo « ${created.full_name} » généré avec 3 périodes d'évaluation.`);
       await fetchLearners();
       onSelectLearner(created.learner_uuid);
-    } catch (err) {
-      setApiError(err.message || 'Impossible de générer le profil démo.');
+    } catch {
+      const created = localTrainerStore.seedDemoLearner();
+      setLocalMode(true);
+      setStatusMsg(`Profil démo « ${created.full_name} » généré localement avec 3 périodes d'évaluation.`);
+      await fetchLearners();
+      onSelectLearner(created.learner_uuid);
     } finally {
       setCreating(false);
     }
@@ -146,18 +166,29 @@ export default function TrainerDashboard({ activeLearnerUuid, onSelectLearner })
     setLoadingAI(true);
     setApiError('');
     try {
-      const aRes = await fetch(`/api/analytics/${activeLearnerUuid}/classify`, { method: 'POST' });
-      if (!aRes.ok) throw new Error('Erreur lors de la classification IA');
-      setAlert(await aRes.json());
-
-      const pRes = await fetch(`/api/analytics/${activeLearnerUuid}/remediation-plan`, { method: 'POST' });
-      if (!pRes.ok) throw new Error('Erreur lors de la génération du plan');
-      setPlan(await pRes.json());
-    } catch (err) {
-      setApiError(err.message);
+      const aData = await fetchJsonSafe(`/api/analytics/${activeLearnerUuid}/classify`, { method: 'POST' });
+      setAlert(aData);
+      const pData = await fetchJsonSafe(`/api/analytics/${activeLearnerUuid}/remediation-plan`, { method: 'POST' });
+      setPlan(pData);
+    } catch {
+      setAlert(localTrainerStore.classify(activeLearnerUuid));
+      setPlan(localTrainerStore.remediationPlan(activeLearnerUuid));
     } finally {
       setLoadingAI(false);
     }
+  };
+
+  const handleExportCsv = (e) => {
+    if (!localMode) return;
+    e.preventDefault();
+    const csv = localTrainerStore.exportCsvString();
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'cognialpha_research_anonymized.csv';
+    a.click();
+    URL.revokeObjectURL(url);
   };
 
   const activeLearner = learners.find((l) => l.learner_uuid === activeLearnerUuid);
@@ -182,7 +213,7 @@ export default function TrainerDashboard({ activeLearnerUuid, onSelectLearner })
           <button onClick={handleSeedDemo} disabled={creating} style={styles.demoBtn}>
             <Database size={16} /> Charger un profil démo
           </button>
-          <a href="/api/research/export.csv" style={styles.exportBtn}>
+          <a href="/api/research/export.csv" onClick={handleExportCsv} style={styles.exportBtn}>
             <Download size={16} /> Export CSV Anonymisé
           </a>
         </div>
