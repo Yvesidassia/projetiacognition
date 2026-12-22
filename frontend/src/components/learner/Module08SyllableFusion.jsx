@@ -5,9 +5,11 @@ import { playSuccessChime, playTone, speak } from '../../services/speechEngine';
 import { submitOrQueueSession } from '../../services/offlineStore';
 
 const FUSION_PAIRS = [
-  { c1: '#3b82f6', s1: 'mmm', f1: 293.66, c2: '#ef4444', s2: 'a', f2: 392.0, merged: 'ma' },
-  { c1: '#22c55e', s1: 'p', f1: 329.63, c2: '#f59e0b', s2: 'o', f2: 440.0, merged: 'po' },
-  { c1: '#a855f7', s1: 'b', f1: 261.63, c2: '#06b6d4', s2: 'i', f2: 523.25, merged: 'bi' },
+  { c1: '#3b82f6', s1: 'me', f1: 293.66, c2: '#ef4444', s2: 'a', f2: 392.0, merged: 'ma' },
+  { c1: '#22c55e', s1: 'pe', f1: 329.63, c2: '#f59e0b', s2: 'o', f2: 440.0, merged: 'po' },
+  { c1: '#a855f7', s1: 'be', f1: 261.63, c2: '#06b6d4', s2: 'i', f2: 523.25, merged: 'bi' },
+  { c1: '#f97316', s1: 'fe', f1: 349.23, c2: '#ec4899', s2: 'a', f2: 440.0, merged: 'fa' },
+  { c1: '#14b8a6', s1: 'le', f1: 293.66, c2: '#eab308', s2: 'o', f2: 392.0, merged: 'lo' },
 ];
 
 export default function Module08SyllableFusion({ learnerUuid, onExit }) {

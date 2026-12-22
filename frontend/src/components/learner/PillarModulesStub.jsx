@@ -5,7 +5,7 @@ import { playSuccessChime, speak } from '../../services/speechEngine';
 import { submitOrQueueSession } from '../../services/offlineStore';
 
 const MODULE_VOICE_PROMPTS = {
-  2: 'Tape sur le bouton bleu à chaque syllabe que tu entends. Pa, pi, llon.',
+  2: 'Tape sur le bouton bleu à chaque syllabe que tu entends, comme dans le mot papillon.',
   3: 'Nomme à voix haute les images affichées le plus vite possible.',
   6: 'Écoute et regarde la séquence de couleurs, puis répète-la.',
   7: 'Touche les deux objets qui sont orientés dans le même sens.',

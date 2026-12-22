@@ -15,6 +15,36 @@ function getAudioContext() {
   return audioCtx;
 }
 
+const PHONEME_MAP_FR = {
+  b: 'be',
+  c: 'ke',
+  d: 'de',
+  f: 'fe',
+  g: 'gue',
+  j: 'je',
+  k: 'ke',
+  l: 'le',
+  m: 'me',
+  mmm: 'me',
+  n: 'ne',
+  p: 'pe',
+  r: 're',
+  s: 'se',
+  t: 'te',
+  v: 've',
+  z: 'ze',
+  ch: 'che',
+};
+
+function normalizeFrenchTTS(text) {
+  const trimmed = String(text || '').trim();
+  const lower = trimmed.toLowerCase();
+  if (PHONEME_MAP_FR[lower]) {
+    return PHONEME_MAP_FR[lower];
+  }
+  return trimmed;
+}
+
 export function speak(text, { lang = 'fr-FR', rate = 0.92, pitch = 1.0 } = {}) {
   return new Promise((resolve) => {
     if (!('speechSynthesis' in window)) {
@@ -22,10 +52,17 @@ export function speak(text, { lang = 'fr-FR', rate = 0.92, pitch = 1.0 } = {}) {
       return;
     }
     window.speechSynthesis.cancel();
-    const utter = new SpeechSynthesisUtterance(text);
+    const utter = new SpeechSynthesisUtterance(normalizeFrenchTTS(text));
     utter.lang = lang;
     utter.rate = rate;
     utter.pitch = pitch;
+
+    const voices = window.speechSynthesis.getVoices?.() || [];
+    const frVoice = voices.find((v) => v.lang && v.lang.toLowerCase().startsWith('fr'));
+    if (frVoice) {
+      utter.voice = frVoice;
+    }
+
     utter.onend = () => resolve();
     utter.onerror = () => resolve();
     window.speechSynthesis.speak(utter);
